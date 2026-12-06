@@ -1,0 +1,50 @@
+task: caption
+
+encoder:                       # Task 1 encoder, frozen (as required by the project description)
+  name: resnet18
+  checkpoint: outputs/checkpoints/cls_resnet18.pt
+  num_classes: 200
+  freeze: true
+
+decoder:                       # Transformer decoder with cross-attention over the 7x7 feature map
+  d_model: 512
+  nhead: 8
+  num_layers: 3
+  dim_feedforward: 1024
+  dropout: 0.3
+
+text:
+  min_freq: 3                  # words seen < 3 times in TRAIN captions -> <unk> (absorbs typos)
+  max_len: 30                  # tokens per caption (excluding <sos>/<eos>)
+  vocab_path: outputs/caption/vocab.json
+
+data:
+  batch_size: 64
+  image_size: 224              # must be a multiple of 32 -> (image_size/32)^2 visual tokens
+  num_workers: 2
+
+train:
+  epochs: 30
+  lr: 0.0003
+  weight_decay: 0.01
+  warmup_epochs: 1
+  label_smoothing: 0.1
+  grad_clip: 1.0
+  patience: 8                  # early stopping on validation BLEU-4
+  val_bleu_images: 500         # validation images used for the per-epoch BLEU/ROUGE check
+  seed: 42
+  max_batches: null
+
+inference:
+  beam_size: 3                 # 1 = greedy
+  max_len: 30
+  length_penalty: 0.7
+
+output:
+  checkpoint: outputs/checkpoints/caption_transformer.pt
+  history: outputs/logs/caption_transformer_history.json
+
+tracking:
+  enabled: true
+  experiment: cub-captioning
+  run_name: caption_transformer

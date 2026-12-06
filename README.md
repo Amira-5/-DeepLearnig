@@ -194,3 +194,34 @@ python -m src.visualization.gradcam
 - [x] **Transfer Learning Model:** Pretrained ResNet-18 fine-tuned on CUB-200-2011 (`cls_resnet18.pt`).
 - [x] **Hyperparameter Tuning:** Empirical comparison of Grid Search vs. Random Search (`hyperparameter_tuning_comparison.png`).
 - [x] **Model Explainability:** Grad-CAM heatmaps analyzing correct vs. incorrect predictions (`gradcam_analysis.png`).
+
+---
+
+## 7. Milestone 2 - Task 2.2: Image Captioning
+
+**Idea:** the Task 1 ResNet-18 encoder is **frozen**; its 7x7x512 feature map is flattened into 49 visual tokens that a
+3-layer **Transformer decoder** attends to (cross-attention) while generating the caption word by word.
+
+```text
+image -> frozen ResNet-18 -> 49 visual tokens -> Linear+LN (+ learned position) --memory--> Transformer decoder -> next word
+```
+
+* Text preprocessing: lower-case, strip punctuation, word tokens, `<pad> <sos> <eos> <unk>`, vocabulary built from the
+  **train split only** (`min_freq=3`, so typos/rare words become `<unk>`), captions truncated to 30 tokens.
+* Training: one random caption (of the 10) per image per epoch, teacher forcing, cross-entropy with label smoothing 0.1,
+  AdamW + warm-up/cosine LR, gradient clipping, early stopping on validation BLEU-4. Runs are logged to MLflow (`mlflow ui`).
+* Inference: greedy or beam search (`--beam-size`).
+* Metrics: BLEU-1..4, ROUGE-L (own implementation in `src/evaluation/caption_metrics.py`), plus average length and
+  unique-caption ratio to detect generic/collapsed captions.
+
+```powershell
+# requires outputs/checkpoints/cls_resnet18.pt from Task 1
+python -m src.cli train    --task caption --config configs/caption.yaml
+python -m src.cli evaluate --task caption --config configs/caption.yaml --split test --beam-size 3
+python -m src.cli predict  --task caption --config configs/caption.yaml --image path/to/bird.jpg
+# fast sanity check
+python -m src.cli train --task caption --epochs 1 --max-batches 5
+```
+
+Outputs: `outputs/figures/caption_curves.png`, `outputs/figures/caption_transformer_test_samples.png`,
+`outputs/logs/caption_transformer_test_metrics.json` and `..._predictions.json`, `outputs/caption/vocab.json`.

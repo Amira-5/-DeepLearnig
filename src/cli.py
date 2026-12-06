@@ -72,13 +72,15 @@ def main():
     p_eval.add_argument("--task", required=True, choices=["classification", "colorization", "caption"])
     p_eval.add_argument("--config", default=None)
     p_eval.add_argument("--split", default="test", choices=["train", "val", "test"])
+    p_eval.add_argument("--beam-size", type=int, default=None, help="Captioning only: 1 = greedy, >1 = beam search")
 
     # Predict
     p_pred = sub.add_parser("predict")
     p_pred.add_argument("--task", required=True, choices=["classification", "colorization", "caption"])
     p_pred.add_argument("--config", default=None)
     p_pred.add_argument("--image", required=True)
-    p_pred.add_argument("--out", default="outputs/figures/color_predict.png")
+    p_pred.add_argument("--out", default=None, help="Output figure path (task-specific default)")
+    p_pred.add_argument("--beam-size", type=int, default=None, help="Captioning only: 1 = greedy, >1 = beam search")
 
     args = parser.parse_args()
 
@@ -103,7 +105,11 @@ def main():
             train_colorization(cfg)
             plot_colorization_curves(cfg["output"]["history"])
         else:
-            raise NotImplementedError("Captioning training will be added by the captioning team.")
+            from src.training.captioning import train_captioning
+            from src.visualization.caption_vis import plot_caption_curves
+
+            train_captioning(cfg)
+            plot_caption_curves(cfg["output"]["history"])
 
     elif args.command == "evaluate":
         if args.task == "classification":
@@ -111,11 +117,18 @@ def main():
         elif args.task == "colorization":
             evaluate_and_visualize_colorization(cfg, split=args.split)
         else:
-            raise NotImplementedError("Captioning evaluation will be added by the captioning team.")
+            from src.evaluation.captioning import evaluate_captioning
+
+            evaluate_captioning(cfg, split=args.split, beam_size=args.beam_size)
 
     elif args.command == "predict":
         if args.task == "colorization":
-            predict_single_colorization(cfg, args.image, out_path=args.out)
+            predict_single_colorization(cfg, args.image, out_path=args.out or "outputs/figures/color_predict.png")
+        elif args.task == "caption":
+            from src.evaluation.captioning import predict_caption
+
+            predict_caption(cfg, args.image, out_path=args.out or "outputs/figures/caption_predict.png",
+                            beam_size=args.beam_size)
         else:
             raise NotImplementedError(f"Prediction for {args.task} is not implemented yet.")
 
