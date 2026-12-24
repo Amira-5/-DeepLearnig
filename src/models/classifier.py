@@ -7,7 +7,7 @@ class ImageClassifier(nn.Module):
     def __init__(self, encoder, num_classes=200, dropout=0.3):
         super().__init__()
         self.encoder = encoder
-        self.pool = nn.AdaptiveAvgPool2d(1)
+        self.pool = nn.AdaptiveAvgPool2d(1)  # 1*1
         self.dropout = nn.Dropout(dropout)
         self.fc = nn.Linear(encoder.out_channels, num_classes)
 
